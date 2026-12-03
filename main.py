@@ -1,25 +1,49 @@
-import json, os, pathlib
+import os
+import sys
+import json
+import pathlib
 
 BOUND = 159
+VOW = "commitment"
+NOTE = "entry.txt"
 
 
-def stages():
-    root = pathlib.Path(__file__).resolve().parent
-    text = (root / "entry.txt").read_text(encoding="utf-8").strip()
-    yield ("loaded", len(text))
-    if not 0 < len(text) <= BOUND:
-        raise SystemExit("excuse outside bound")
-    yield ("checked", len(text))
-    dest = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
-    dest.mkdir(parents=True, exist_ok=True)
-    (dest / "entry.txt").write_bytes(text.encode("utf-8") + b"\n")
-    yield ("delivered", dest.name)
+def recall():
+    porch = pathlib.Path(__file__).resolve().parent
+    return (porch / NOTE).read_text(encoding="utf-8").strip()
 
 
-def main():
-    trace = list(stages())
-    print(json.dumps({"trace": [t[0] for t in trace], "chars": trace[1][1], "tag": "ltag-r62"}))
+def weigh(text):
+    bad = [tag for tag, hit in (
+        ("blank slip", not text),
+        ("over the door frame", len(text) > BOUND),
+        ("promise never made", VOW not in text),
+    ) if hit]
+    return bad
+
+
+def margin(text):
+    return {"frame": BOUND, "wiggle": BOUND - len(text)}
+
+
+def drop_off(text):
+    booth = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    booth.mkdir(parents=True, exist_ok=True)
+    slip = booth / NOTE
+    slip.write_bytes(text.encode("utf-8") + b"\n")
+    return slip
+
+
+def arrive():
+    text = recall()
+    bad = weigh(text)
+    if bad:
+        print(json.dumps({"gate": "turned away", "because": bad}))
+        return 1
+    slip = drop_off(text)
+    print(json.dumps({"gate": "waved in", "chars": len(text), "destination": str(slip), "margin": margin(text)}))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(arrive())
